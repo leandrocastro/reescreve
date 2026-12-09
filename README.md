@@ -15,7 +15,7 @@ digitar por você. Ele usa a permissão assim:
 
 - **Teclado e mouse:** observa as teclas e os cliques nos outros apps para reconhecer os dois
   espaços e para saber se você seguiu trabalhando enquanto a IA respondia. Cada tecla é
-  classificada na hora (texto, espaço ou outra) e esquecida: nada é gravado nem enviado.
+  classificada na hora (espaço ou outra) e esquecida: nada é gravado nem enviado.
 - **Texto do campo:** quando você dispara a reescrita, o texto inteiro do campo em foco vai para
   a API da Anthropic (`api.anthropic.com`), junto com o prompt. É o único envio que o app faz:
   não há telemetria nem outro servidor.
@@ -85,14 +85,20 @@ processa e um triângulo quando falha; o motivo aparece no topo do menu.
 
 ### Dois espaços
 
-Vale como o atalho quando você digita um caractere, dois espaços seguidos (com até meio segundo
-entre eles) e fica meio segundo sem tocar no teclado nem no mouse. Quem emenda a frase seguinte
-não dispara nada. O ponto que o macOS põe no lugar dos dois espaços continua funcionando: ele
-entra no texto antes da reescrita.
+Vale como o atalho quando você aperta a barra de espaço duas vezes seguidas (com até meio segundo
+entre os toques) e fica meio segundo sem tocar no teclado nem no mouse. Não importa o que veio
+antes nem onde o cursor está no texto. Quem emenda a frase seguinte não dispara nada. O ponto
+que o macOS põe no lugar dos dois espaços continua funcionando: ele entra no texto antes da
+reescrita.
 
 Em terminais, editores de código e no Finder os dois espaços não reescrevem nada, porque ali
 "o campo" é um arquivo inteiro, o histórico do terminal ou os arquivos da pasta. O ⌥R continua
 valendo em qualquer app.
+
+O app não sabe se o foco está num campo de texto. Dois toques na barra de espaço numa página que
+ela rola, ou num vídeo que ela pausa, também disparam: o app seleciona e copia o que ⌘A alcançar
+ali e envia para reescrever. Se isso atrapalhar, desligue os dois espaços no menu e fique com
+o ⌥R.
 
 ## Limites
 

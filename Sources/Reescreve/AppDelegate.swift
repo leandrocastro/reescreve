@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotKey: HotKey?
     private var typingMonitor: Any?
     private var doubleSpace = DoubleSpaceDetector()
+    /// The wait after a double space, which the next key or click ends.
+    private var pauseAfterDoubleSpace: Task<Void, Never>?
     private var rewriting: Task<Void, Never>?
     /// In the clock of `NSEvent.timestamp`.
     private var rewritingSince: TimeInterval = 0
@@ -52,12 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startRewriting(with: apiKey)
     }
 
-    private func startRewriting(with apiKey: String, after delay: Duration = .zero) {
+    private func startRewriting(with apiKey: String) {
         guard rewriting == nil else { return }
         rewritingSince = ProcessInfo.processInfo.systemUptime
         rewriting = Task {
             do {
-                try await Task.sleep(for: delay)
                 showIcon(.working)
                 startSound?.play()
                 try await rewriter.run { [prompts] text in
@@ -98,17 +99,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 keyCode: event.keyCode, characters: event.characters,
                 modifiers: event.modifierFlags, isRepeat: event.isARepeat)
             : .other
+        // Whatever comes next ends the wait; one more space starts it again below.
+        pauseAfterDoubleSpace?.cancel()
         // The text or the focus has changed since it was copied: the answer would
         // land on something else. The shortcut's own key press is older than the task.
         if key != .keystroke, event.timestamp > rewritingSince { rewriting?.cancel() }
 
         guard doubleSpace.completes(with: key, at: event.timestamp), Settings.rewritesOnDoubleSpace,
               let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-              !Settings.doubleSpaceIgnoredApps.contains(where: app.hasPrefix),
-              // Asking for the key here would interrupt whoever is typing.
-              let apiKey = Keychain.readAPIKey()
+              !Settings.doubleSpaceIgnoredApps.contains(where: app.hasPrefix)
         else { return }
-        startRewriting(with: apiKey, after: Settings.doubleSpacePause)
+        pauseAfterDoubleSpace = Task {
+            try? await Task.sleep(for: Settings.doubleSpacePause)
+            // Asking for the key here would interrupt whoever is typing.
+            if !Task.isCancelled, let apiKey = Keychain.readAPIKey() { startRewriting(with: apiKey) }
+        }
     }
 
     private func report(_ message: String) {

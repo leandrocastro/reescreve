@@ -6,36 +6,34 @@ import XCTest
 final class DoubleSpaceDetectorTests: XCTestCase {
     private var detector = DoubleSpaceDetector()
 
-    func testTwoSpacesAfterAWordAreADoubleSpace() {
-        XCTAssertEqual(type(.text, .space, .space), [false, false, true])
+    func testTwoSpacesInARowAreADoubleSpace() {
+        XCTAssertEqual(type(.space, .space), [false, true])
     }
 
-    func testSpacesWithNoTextBeforeAreNot() {
-        XCTAssertEqual(type(.space, .space), [false, false])
-        XCTAssertEqual(type(.text, .other, .space, .space), [false, false, false, false])
+    func testWhatCameBeforeDoesNotMatter() {
+        XCTAssertEqual(type(.other, .space, .space), [false, false, true])
+        XCTAssertEqual(type(.keystroke, .space, .space), [false, false, true])
     }
 
-    func testAThirdSpaceDoesNotCountAgain() {
-        XCTAssertEqual(type(.text, .space, .space, .space, .space), [false, false, true, false, false])
+    func testEverySpaceOfALongerRunCounts() {
+        XCTAssertEqual(type(.space, .space, .space, .space), [false, true, true, true])
     }
 
     func testAnyKeyBetweenTheSpacesStartsOver() {
-        XCTAssertEqual(type(.text, .space, .other, .space), [false, false, false, false])
-        XCTAssertEqual(type(.text, .space, .keystroke, .space), [false, false, false, false])
-        XCTAssertEqual(type(.text, .space, .text, .space, .space), [false, false, false, false, true])
+        XCTAssertEqual(type(.space, .keystroke, .space), [false, false, false])
+        XCTAssertEqual(type(.space, .other, .space, .space), [false, false, false, true])
     }
 
     func testASlowSecondSpaceIsNotADoubleSpace() {
-        XCTAssertFalse(detector.completes(with: .text, at: 10))
-        XCTAssertFalse(detector.completes(with: .space, at: 10.1))
-        XCTAssertFalse(detector.completes(with: .space, at: 10.7))
-        XCTAssertFalse(detector.completes(with: .space, at: 10.8))
+        XCTAssertFalse(detector.completes(with: .space, at: 10))
+        XCTAssertFalse(detector.completes(with: .space, at: 10.6))
+        // But it is the first of the next one.
+        XCTAssertTrue(detector.completes(with: .space, at: 10.9))
     }
 
-    func testThePauseBeforeTheFirstSpaceDoesNotMatter() {
-        XCTAssertFalse(detector.completes(with: .text, at: 10))
+    func testTheSpacesMayBeHalfASecondApart() {
         XCTAssertFalse(detector.completes(with: .space, at: 60))
-        XCTAssertTrue(detector.completes(with: .space, at: 60.3))
+        XCTAssertTrue(detector.completes(with: .space, at: 60.5))
     }
 
     /// Types the keys a tenth of a second apart.
@@ -46,37 +44,25 @@ final class DoubleSpaceDetectorTests: XCTestCase {
 }
 
 final class TypedKeyTests: XCTestCase {
-    func testLettersDigitsAndAccentsAreText() {
-        XCTAssertEqual(key(kVK_ANSI_M, "m"), .text)
-        XCTAssertEqual(key(kVK_ANSI_M, "M", .shift), .text)
-        XCTAssertEqual(key(kVK_ANSI_1, "1"), .text)
-        XCTAssertEqual(key(kVK_ANSI_E, "é"), .text)
-        XCTAssertEqual(key(kVK_ANSI_G, "©", .option), .text)
-        XCTAssertEqual(key(kVK_ANSI_Period, "."), .text)
-    }
-
     func testTheSpaceBar() {
         XCTAssertEqual(key(kVK_Space, " "), .space)
         XCTAssertEqual(key(kVK_Space, " ", .shift), .space)
+    }
+
+    func testTheSpaceBarWhenItDoesNotTypeASpace() {
         XCTAssertEqual(key(kVK_Space, " ", isRepeat: true), .other)
+        // Spotlight and the input source switcher.
+        XCTAssertEqual(key(kVK_Space, " ", .command), .other)
+        XCTAssertEqual(key(kVK_Space, " ", .control), .other)
         // The accent of a dead key comes out with the space bar.
-        XCTAssertEqual(key(kVK_Space, "´"), .text)
+        XCTAssertEqual(key(kVK_Space, "´"), .other)
         XCTAssertEqual(key(kVK_Space, "\u{A0}", .option), .other)
     }
 
-    func testKeysThatDeleteOrMoveAreNotText() {
+    func testEveryOtherKeyIsNotASpace() {
+        XCTAssertEqual(key(kVK_ANSI_M, "m"), .other)
         XCTAssertEqual(key(kVK_Return, "\r"), .other)
-        XCTAssertEqual(key(kVK_Tab, "\t"), .other)
-        XCTAssertEqual(key(kVK_Delete, "\u{7F}"), .other)
-        XCTAssertEqual(key(kVK_ForwardDelete, "\u{F728}", .function), .other)
-        XCTAssertEqual(key(kVK_LeftArrow, "\u{F702}", [.numericPad, .function]), .other)
-        XCTAssertEqual(key(kVK_Escape, "\u{1B}"), .other)
-    }
-
-    func testShortcutsAndDeadKeysAreNotText() {
         XCTAssertEqual(key(kVK_ANSI_Z, "z", .command), .other)
-        XCTAssertEqual(key(kVK_ANSI_E, "\u{5}", .control), .other)
-        XCTAssertEqual(key(kVK_ANSI_E, ""), .other)
         XCTAssertEqual(key(kVK_ANSI_E, nil), .other)
     }
 
@@ -90,7 +76,7 @@ final class TypedKeyTests: XCTestCase {
         XCTAssertEqual(key(kVK_ANSI_Q, "a", .command), .keystroke)
         XCTAssertEqual(key(kVK_ANSI_Q, "A", .command), .keystroke)
         // The same keys in another combination are the user's.
-        XCTAssertEqual(key(kVK_ANSI_A, "a"), .text)
+        XCTAssertEqual(key(kVK_ANSI_A, "a"), .other)
         XCTAssertEqual(key(kVK_ANSI_V, "v", [.command, .shift]), .other)
         XCTAssertEqual(key(kVK_RightArrow, "\u{F703}", .shift), .other)
     }
