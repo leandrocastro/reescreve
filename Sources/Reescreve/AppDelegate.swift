@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let rewriter = FieldRewriter(keyboard: SystemKeyboard())
     private let prompts = PromptStore()
     private let startSound = NSSound(data: Tone.wave(of: Settings.startSound))
+    private let doneSound = NSSound(data: Tone.wave(of: Settings.doneSound))
     private var statusItem: NSStatusItem!
     private var hotKey: HotKey?
     private var typingMonitor: Any?
@@ -64,6 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try await rewriter.run { [prompts] text in
                     try await AnthropicClient(apiKey: apiKey, model: Settings.model)
                         .rewrite(text, instructions: prompts.load())
+                } whenPasted: {
+                    doneSound?.play()
                 }
                 lastError = nil
             } catch {

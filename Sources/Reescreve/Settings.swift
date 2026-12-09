@@ -17,6 +17,13 @@ enum Settings {
         Tone(start: 0.08, duration: 0.1, pitch: 990, gain: 0.35),
     ]
 
+    /// Played when the rewrite is in the field: it goes on from the note where
+    /// the start stopped, up to the octave.
+    static let doneSound = [
+        Tone(duration: 0.07, pitch: 990, gain: 0.3),
+        Tone(start: 0.08, duration: 0.18, pitch: 1320, gain: 0.3),
+    ]
+
     /// How long the keyboard has to stay quiet after a double space. Someone who
     /// goes on typing wants the next sentence, not the rewrite.
     static let doubleSpacePause = Duration.milliseconds(500)

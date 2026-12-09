@@ -131,6 +131,49 @@ final class FieldRewriterTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
     }
 
+    func testTellsWhenTheAnswerIsInTheField() async throws {
+        var told: [String] = []
+
+        try await rewriter().run { _ in
+            "Olá, tudo bem?"
+        } whenPasted: {
+            told.append(self.field.text)
+        }
+
+        XCTAssertEqual(told, ["Olá, tudo bem?"])
+    }
+
+    func testTellsBeforeGivingTheClipboardBack() async throws {
+        var clipboard: String?
+
+        try await rewriter().run { _ in
+            "Olá, tudo bem?"
+        } whenPasted: {
+            clipboard = self.pasteboard.string(forType: .string)
+        }
+
+        XCTAssertEqual(clipboard, "Olá, tudo bem?")
+        XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
+    }
+
+    func testARewriteThatDoesNotReachTheFieldTellsNothing() async {
+        var told = 0
+
+        _ = await failure {
+            try await self.rewriter().run { _ in throw RewriteError.refused } whenPasted: { told += 1 }
+        }
+        _ = await failure {
+            try await self.rewriter().run { _ in
+                self.frontmostApp = 2
+                return "Olá, tudo bem?"
+            } whenPasted: {
+                told += 1
+            }
+        }
+
+        XCTAssertEqual(told, 0)
+    }
+
     // MARK: - Mentions and other objects
 
     private static let mention = #"<action-text-attachment sgid="SGID" content="&lt;span&gt;Marina&lt;/span&gt;" content-type="application/vnd.basecamp.mention"></action-text-attachment>"#

@@ -65,7 +65,7 @@ preciso liberar a Acessibilidade e definir a chave de novo. Para escolher o cert
 
 - **Prompt:** `~/.config/reescreve/prompt.txt` (menu "Editar prompt…"). Vale já no próximo uso.
 - **Dois espaços:** liga e desliga no menu, em "Reescrever ao digitar dois espaços".
-- **Atalho, modelo, som de início, pausa dos dois espaços e apps em que eles não valem:**
+- **Atalho, modelo, sons, pausa dos dois espaços e apps em que eles não valem:**
   `Sources/Reescreve/Settings.swift`, e rodar `./scripts/build-app.sh --install`.
 
 ## Como funciona
@@ -79,8 +79,10 @@ Enquanto a IA responde, nada fica selecionado e você pode continuar. Se você d
 trocar de app nesse intervalo, a reescrita é descartada sem aviso e o texto fica como está: a
 resposta já seria de um texto que mudou. Se a IA falhar, o texto também fica como estava.
 
-Duas notas curtas, a segunda mais aguda, avisam que a reescrita começou. O som é gerado pelo
-próprio app, para não se confundir com o de outros. O ícone vira uma ampulheta enquanto
+Duas notas curtas, a segunda mais aguda, avisam que a reescrita começou. Outras duas, que
+continuam de onde as primeiras pararam, avisam que o texto novo já está no campo. Uma reescrita
+descartada não toca nada e uma que falha toca o alerta do sistema. Os sons do app são gerados
+por ele mesmo, para não se confundirem com os de outros. O ícone vira uma ampulheta enquanto
 processa e um triângulo quando falha; o motivo aparece no topo do menu.
 
 ### Marcações e anexos
@@ -136,9 +138,10 @@ swift test
 ```
 
 Cobrem o que não depende do app rodando (`Sources/ReescreveCore`): a sequência de teclas em um
-campo simulado, a escolha das teclas em cada layout, o reconhecimento dos dois espaços, o som
-de início, o pedido à API, a leitura da resposta, o arquivo do prompt, a cópia da área de
-transferência e a preservação de marcações, com amostras do que o Trix e o Lexxy copiam.
+campo simulado, a escolha das teclas em cada layout, o reconhecimento dos dois espaços, a
+geração dos sons, o aviso de texto colado, o pedido à API, a leitura da resposta, o arquivo do
+prompt, a cópia da área de transferência e a preservação de marcações, com amostras do que o
+Trix e o Lexxy copiam.
 
 ## Licença
 

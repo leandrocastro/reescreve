@@ -59,7 +59,12 @@ public final class FieldRewriter {
         self.pause = pause
     }
 
-    public func run(rewrite: (String) async throws -> String) async throws {
+    /// `whenPasted` runs as soon as the answer is in the field, without waiting
+    /// for the clipboard to be given back.
+    public func run(
+        rewrite: (String) async throws -> String,
+        whenPasted: () -> Void = {}
+    ) async throws {
         let app = frontmostApp()
         let saved = PasteboardSnapshot(of: pasteboard)
         let untouched = pasteboard.changeCount
@@ -85,6 +90,7 @@ public final class FieldRewriter {
         pasteboard.setString(plain, forType: .string)
         pasteboard.setData(Data(), forType: Self.transient)
         await pressOverWholeField(.paste)
+        whenPasted()
         // The app reads the pasteboard a moment after the keystroke.
         await pause(.milliseconds(500))
         saved.restore(to: pasteboard)
