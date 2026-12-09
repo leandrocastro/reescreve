@@ -131,6 +131,64 @@ final class FieldRewriterTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
     }
 
+    // MARK: - Mentions and other objects
+
+    private static let mention = #"<action-text-attachment sgid="SGID" content="&lt;span&gt;Marina&lt;/span&gt;" content-type="application/vnd.basecamp.mention"></action-text-attachment>"#
+
+    func testKeepsTheMentionsOfARichField() async throws {
+        // Lexxy, the editor of Basecamp, copies a mention as this character.
+        field.text = "Acompanhe de perto para ver se resolve\u{FEFF} "
+        field.html = "<meta charset='utf-8'>Acompanhe de perto para ver se resolve\(Self.mention) "
+        var sent: [String] = []
+
+        try await rewriter().run { text in
+            sent.append(text)
+            return "⟦1:Marina⟧, acompanhe de perto para ver se isso resolve."
+        }
+
+        XCTAssertEqual(sent, ["Acompanhe de perto para ver se resolve⟦1:Marina⟧"])
+        XCTAssertEqual(
+            field.html,
+            #"<meta charset="utf-8">"# + Self.mention + ", acompanhe de perto para ver se isso resolve. ")
+        XCTAssertEqual(field.text, "Marina, acompanhe de perto para ver se isso resolve. ")
+        XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
+        XCTAssertNil(pasteboard.string(forType: .html))
+    }
+
+    func testARewriteThatLosesAMentionChangesNothing() async {
+        field.text = "Fala com \u{FEFF} amanhã"
+        field.html = "Fala com \(Self.mention) amanhã"
+
+        let error = await failure { try await self.rewriter().run { _ in "Fale amanhã." } }
+
+        XCTAssertEqual(error as? FieldError, .objectsNotKept)
+        XCTAssertEqual(field.html, "Fala com \(Self.mention) amanhã")
+        XCTAssertEqual(field.keys, ["soltar", "⌘A", "⌘C", "→"])
+        XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
+    }
+
+    func testFormattedTextWithoutObjectsIsPastedAsPlainText() async throws {
+        field.text = "oi tudo bem"
+        field.html = "<p>oi <b>tudo</b> bem</p>"
+
+        try await rewriter().run { _ in "Olá, tudo bem?" }
+
+        XCTAssertEqual(field.text, "Olá, tudo bem?")
+        XCTAssertNil(field.html)
+    }
+
+    func testAnAttachmentThatPlainTextCannotCarryStopsTheRewrite() async {
+        // What a native text view copies where it has an image.
+        field.text = "veja a foto \u{FFFC} e me diga"
+
+        let error = await failure { try await self.rewriter().run { _ in XCTFail("asked"); return "" } }
+
+        XCTAssertEqual(error as? FieldError, .objectInTheField)
+        XCTAssertEqual(field.text, "veja a foto \u{FFFC} e me diga")
+        XCTAssertEqual(field.keys, ["soltar", "⌘A", "⌘C", "→"])
+        XCTAssertEqual(pasteboard.string(forType: .string), "link copiado antes")
+    }
+
     private func rewriter() -> FieldRewriter {
         FieldRewriter(
             keyboard: field, pasteboard: pasteboard, frontmostApp: { self.frontmostApp }, pause: { _ in })
@@ -150,6 +208,8 @@ final class FieldRewriterTests: XCTestCase {
 @MainActor
 private final class FakeField: Keyboard {
     var text: String
+    /// What a rich field copies along with its text, and takes when pasted into.
+    var html: String?
     private(set) var isAllSelected = false
     private(set) var keys: [String] = []
     private let pasteboard: NSPasteboard
@@ -173,8 +233,10 @@ private final class FakeField: Keyboard {
             guard isAllSelected, !text.isEmpty else { return }
             pasteboard.clearContents()
             pasteboard.setString(text, forType: .string)
+            if let html { pasteboard.setString(html, forType: .html) }
         case .paste:
             keys.append("⌘V")
+            html = pasteboard.string(forType: .html)
             type(pasteboard.string(forType: .string) ?? "")
         case .collapseSelection:
             keys.append("→")

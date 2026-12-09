@@ -50,7 +50,7 @@ public struct AnthropicClient {
             model: model,
             // Thinking counts toward the cap, so it is not sized to the text.
             maxTokens: 16000,
-            system: instructions,
+            system: Marker.isIn(text) ? instructions + "\n\n" + Marker.instructions : instructions,
             messages: [.init(role: "user", content: "\(Self.openTag)\n\(text)\n\(Self.closeTag)")],
             // The lowest effort is the fastest: the model skips thinking on simple texts.
             outputConfig: .init(effort: "low")

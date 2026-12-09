@@ -17,9 +17,7 @@ final class AnthropicClientTests: XCTestCase {
     }
 
     func testBodySendsTheInstructionsAsSystemAndTheTextBetweenTags() throws {
-        let request = try client.makeRequest(text: "oi, tudo \"bem\"?", instructions: "Reescreva.")
-        let body = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        let body = try body(of: client.makeRequest(text: "oi, tudo \"bem\"?", instructions: "Reescreva."))
 
         XCTAssertEqual(body["model"] as? String, "claude-haiku-5-5")
         XCTAssertEqual(body["system"] as? String, "Reescreva.")
@@ -31,6 +29,15 @@ final class AnthropicClientTests: XCTestCase {
         // Sampling parameters are rejected by this API version.
         XCTAssertEqual(
             Set(body.keys), ["model", "system", "max_tokens", "output_config", "messages"])
+    }
+
+    func testTheMarkersOfAFieldComeWithInstructionsToKeepThem() throws {
+        let body = try body(of: client.makeRequest(text: "fala com ⟦1:Marina⟧ amanhã", instructions: "Reescreva."))
+
+        XCTAssertEqual(body["system"] as? String, "Reescreva.\n\n" + Marker.instructions)
+        XCTAssertEqual(
+            body["messages"] as? [[String: String]],
+            [["role": "user", "content": "<texto>\nfala com ⟦1:Marina⟧ amanhã\n</texto>"]])
     }
 
     // MARK: - Answer
@@ -98,6 +105,10 @@ final class AnthropicClientTests: XCTestCase {
         let rewritten = try await client.rewrite("oi tudo bem", instructions: "Reescreva.")
 
         XCTAssertEqual(rewritten, "Olá, tudo bem?")
+    }
+
+    private func body(of request: URLRequest) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
     }
 
     private func parse(_ reply: String, status: Int = 200) throws -> String {

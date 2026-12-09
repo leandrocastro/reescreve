@@ -2,10 +2,16 @@ import AppKit
 
 public enum FieldError: Error, Equatable, LocalizedError {
     case emptyField
+    /// The field holds something that pasting the rewrite would delete.
+    case objectInTheField
+    /// The rewrite came back without the markers of the field's objects.
+    case objectsNotKept
 
     public var errorDescription: String? {
         switch self {
         case .emptyField: "Não há texto no campo em foco."
+        case .objectInTheField: "O campo tem uma imagem, anexo ou marcação que a reescrita apagaria."
+        case .objectsNotKept: "A IA não manteve as marcações do campo. Tente de novo."
         }
     }
 }
@@ -21,6 +27,9 @@ public protocol Keyboard {
 
 /// Rewrites the text of the focused field of the frontmost app: copies all of
 /// it, asks for the rewrite and pastes the answer over all of it.
+///
+/// What the field holds besides text, like a mention, is pasted back as it
+/// was copied. When that cannot be done the field is left alone.
 ///
 /// When the user moves on while the answer is on its way, the field is left
 /// alone and `run` throws `CancellationError`: they went to another app, or
@@ -55,10 +64,13 @@ public final class FieldRewriter {
         let saved = PasteboardSnapshot(of: pasteboard)
         let untouched = pasteboard.changeCount
 
-        let rewritten: String
+        var plain: String
+        var html: String?
         do {
-            let text = try await copyFieldText()
-            rewritten = text.wrap(try await rewrite(text.core))
+            let field = try await copyField()
+            plain = field.text.wrap(try await rewrite(field.text.core))
+            // The objects go back as HTML, and as what they read as in the plain text.
+            if let rich = field.rich { (html, plain) = try rich.contents(for: plain) }
             // Pasting now would overwrite what the user typed since, or whatever
             // is selected in the other app.
             guard !Task.isCancelled, frontmostApp() == app else { throw CancellationError() }
@@ -68,7 +80,9 @@ public final class FieldRewriter {
         }
 
         pasteboard.clearContents()
-        pasteboard.setString(rewritten, forType: .string)
+        // An editor that takes HTML prefers it to the plain text.
+        if let html { pasteboard.setString(html, forType: .html) }
+        pasteboard.setString(plain, forType: .string)
         pasteboard.setData(Data(), forType: Self.transient)
         await pressOverWholeField(.paste)
         // The app reads the pasteboard a moment after the keystroke.
@@ -76,8 +90,9 @@ public final class FieldRewriter {
         saved.restore(to: pasteboard)
     }
 
-    /// The whitespace around the text stays out of the rewrite, which would eat it.
-    private func copyFieldText() async throws -> TextFraming {
+    /// The text of the field, apart from the whitespace around it, which the
+    /// rewrite would eat, and the objects that the field has in its text.
+    private func copyField() async throws -> (text: TextFraming, rich: RichText?) {
         let before = pasteboard.changeCount
         await keyboard.waitForModifiersRelease()
         try Task.checkCancellation()
@@ -89,11 +104,15 @@ public final class FieldRewriter {
         // Left selected while the answer is on its way, the whole text would be
         // replaced by the next key typed.
         keyboard.press(.collapseSelection)
-        guard pasteboard.changeCount != before,
-              let text = pasteboard.string(forType: .string).map(TextFraming.init),
+        guard pasteboard.changeCount != before else { throw FieldError.emptyField }
+        let rich = pasteboard.string(forType: .html).flatMap(RichText.init)
+        guard let text = (rich?.text ?? pasteboard.string(forType: .string)).map(TextFraming.init),
               !text.core.isEmpty
         else { throw FieldError.emptyField }
-        return text
+        // Where plain text has this character the field has an attachment, and
+        // nothing was found in the HTML to paste it back with.
+        if rich == nil, text.core.contains("\u{FFFC}") { throw FieldError.objectInTheField }
+        return (text, rich)
     }
 
     /// The app in front takes a moment to select before the next key.

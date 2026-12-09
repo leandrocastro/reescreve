@@ -83,6 +83,22 @@ Duas notas curtas, a segunda mais aguda, avisam que a reescrita começou. O som 
 próprio app, para não se confundir com o de outros. O ícone vira uma ampulheta enquanto
 processa e um triângulo quando falha; o motivo aparece no topo do menu.
 
+### Marcações e anexos
+
+Uma pessoa marcada com @ ou um anexo no meio do texto não cabem em texto puro: colado por cima,
+o texto reescrito apagaria o que estava ali. Quando o editor copia o campo também como HTML, o
+app acha esses objetos nele, manda cada um para a IA como um marcador (`⟦1:Marina⟧`) e cola a
+resposta em HTML, com o objeto de volta exatamente como foi copiado. É o editor que o transforma
+de novo em marcação, do mesmo jeito que faz quando você copia e cola dentro dele.
+
+Foi conferido nos dois editores do Basecamp, o Trix 2.1 e o Lexxy 1.0. Em outros editores
+depende de como cada um marca o objeto no HTML que copia: o app reconhece elementos próprios do
+editor (como `<action-text-attachment>`), os que o editor não deixa editar e os que trazem
+"mention" na classe ou nos atributos.
+
+Quando não dá para preservar, o app não cola nada e avisa no menu: se a IA devolver o texto sem
+algum marcador, ou se o campo tiver uma imagem ou anexo e o app em uso não copiar HTML.
+
 ### Dois espaços
 
 Vale como o atalho quando você aperta a barra de espaço duas vezes seguidas (com até meio segundo
@@ -103,7 +119,9 @@ o ⌥R.
 ## Limites
 
 - **Texto puro:** a resposta é colada sem formatação. Negrito, links e listas formatadas do
-  campo se perdem.
+  campo se perdem. Marcações e anexos são a exceção, onde o editor permite.
+- **Marcações que o app não enxerga:** se o app em uso copia a marcação como texto comum, sem
+  nada que a diferencie, ela volta como texto comum.
 - **Apps com outros atalhos:** onde ⌘A, ⌘C e ⌘V não selecionam, copiam e colam, o app não
   funciona. Campos de senha estão nesse caso: o macOS não deixa copiar deles.
 - **Layout do teclado:** ⌘A, ⌘C e ⌘V são enviados pela tecla que digita cada letra no layout em
@@ -119,8 +137,8 @@ swift test
 
 Cobrem o que não depende do app rodando (`Sources/ReescreveCore`): a sequência de teclas em um
 campo simulado, a escolha das teclas em cada layout, o reconhecimento dos dois espaços, o som
-de início, o pedido à API, a leitura da resposta, o arquivo do prompt e a cópia da área de
-transferência.
+de início, o pedido à API, a leitura da resposta, o arquivo do prompt, a cópia da área de
+transferência e a preservação de marcações, com amostras do que o Trix e o Lexxy copiam.
 
 ## Licença
 
